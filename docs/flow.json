@@ -1,0 +1,668 @@
+{
+  "schema_version": "toolrepo-flow/1",
+  "tool": "CovTetra",
+  "category": "binning",
+  "source": {
+    "files": [
+      "metabin.py",
+      "run.sh"
+    ]
+  },
+  "author": {
+    "model": "gpt-6-astra",
+    "date": "2026-11-11"
+  },
+  "inputs": [
+    {
+      "id": "contigs",
+      "label": "Contigs",
+      "format": "FASTA",
+      "read": true
+    },
+    {
+      "id": "depth",
+      "label": "Depth table",
+      "format": "mean, variance per sample",
+      "read": true
+    },
+    {
+      "id": "bams",
+      "label": "BAM manifest",
+      "format": "text",
+      "read": false
+    }
+  ],
+  "outputs": [
+    {
+      "id": "bins",
+      "label": "Bins",
+      "format": "contig and bin TSV"
+    }
+  ],
+  "stages": [
+    {
+      "id": "select",
+      "title": "Read and select contigs",
+      "detail": "Use depth-table lengths; count 4-mers; select ≥1,500 bp with positive depth and valid 4-mers.",
+      "methods": [],
+      "condition": null,
+      "drops": "FASTA names absent from depth",
+      "reads": [
+        "depth",
+        "contigs"
+      ],
+      "evidence": [
+        {
+          "file": "metabin.py",
+          "lines": [
+            45,
+            62
+          ],
+          "snippet": "mean_cols = list(range(3, len(header), 2))"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            87,
+            96
+          ],
+          "snippet": "cur = name_to_idx.get(name)"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            65,
+            75
+          ],
+          "snippet": "row += np.bincount(KMER_COL[codes[valid]], minlength=N_KMERS).astype(np.float32)"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            279,
+            284
+          ],
+          "snippet": "mask = (lengths >= MIN_LEN) & (cov.sum(axis=1) > 0) & (counts.sum(axis=1) > 0)"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            326,
+            329
+          ],
+          "snippet": "counts = read_tnf(args.contigs, name_to_idx, len(names))"
+        }
+      ]
+    },
+    {
+      "id": "depth_scale",
+      "title": "Encode sample depth",
+      "detail": "Divide mean depths by each sample median; apply log1p and column z-scores.",
+      "methods": [
+        "coverage_features/absolute_depth/log_mean"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "metabin.py",
+          "lines": [
+            121,
+            125
+          ],
+          "snippet": "sample_med = np.median(cc[cc.sum(axis=1) > 1e-6], axis=0)"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            123,
+            123
+          ],
+          "snippet": "cc = cc / sample_med[None, :]"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            124,
+            124
+          ],
+          "snippet": "log_cov = np.log1p(cc)"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            125,
+            125
+          ],
+          "snippet": "cov_z = zscore(log_cov)"
+        }
+      ]
+    },
+    {
+      "id": "profile",
+      "title": "Encode relative depth",
+      "detail": "Add 0.25 to normalised depths; centre log proportions across samples, then z-score columns.",
+      "methods": [
+        "coverage_features/relative_profile/normalised_profile"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "metabin.py",
+          "lines": [
+            127,
+            130
+          ],
+          "snippet": "prof = np.log((cc + 0.25) / (row_sum + 0.25 * cc.shape[1]))"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            129,
+            129
+          ],
+          "snippet": "prof = prof - prof.mean(axis=1, keepdims=True)"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            130,
+            130
+          ],
+          "snippet": "prof_z = zscore(prof)"
+        }
+      ]
+    },
+    {
+      "id": "total_depth",
+      "title": "Encode total depth",
+      "detail": "Sum median-normalised depths across samples; apply log1p and z-score the total.",
+      "methods": [
+        "coverage_features/absolute_depth/log_mean"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "metabin.py",
+          "lines": [
+            132,
+            132
+          ],
+          "snippet": "total = np.log1p(row_sum[:, 0])"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            133,
+            133
+          ],
+          "snippet": "total_z = zscore(total[:, None])[:, 0]"
+        }
+      ]
+    },
+    {
+      "id": "composition",
+      "title": "Transform four-mer counts",
+      "detail": "Add 0.5 to 136 canonical 4-mer counts; take sqrt frequencies and length-weighted column z-scores.",
+      "methods": [
+        "composition_features/kmer_profile/tetranucleotide"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "metabin.py",
+          "lines": [
+            25,
+            35
+          ],
+          "snippet": "rc = (rc << 2) | int(comp[y & 3])"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            135,
+            139
+          ],
+          "snippet": "freq = (kc + 0.5) / (denom + 0.5 * kc.shape[1])"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            138,
+            138
+          ],
+          "snippet": "tnf = np.sqrt(freq, dtype=np.float32)"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            139,
+            139
+          ],
+          "snippet": "tnf_z = zscore(tnf, lens)"
+        }
+      ]
+    },
+    {
+      "id": "pca",
+      "title": "Reduce composition dimensions",
+      "detail": "Project onto 80 sqrt(length)-weighted principal components; apply length-weighted column z-scores.",
+      "methods": [
+        "composition_features/linear_transform/pca"
+      ],
+      "condition": "If ≥10k eligible",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "metabin.py",
+          "lines": [
+            140,
+            149
+          ],
+          "snippet": "n_comp = max(2, min(80, tnf_z.shape[0] - 1, tnf_z.shape[1]))"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            145,
+            145
+          ],
+          "snippet": "centered -= np.average(centered, axis=0, weights=weights)"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            146,
+            146
+          ],
+          "snippet": "covar = centered.T @ (centered * (weights / max(1e-9, float(weights.sum())))[:, None])"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            148,
+            148
+          ],
+          "snippet": "tnf_red = centered @ vecs[:, np.argsort(vals)[-n_comp:]]"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            149,
+            149
+          ],
+          "snippet": "tnf_red = zscore(tnf_red, lens)"
+        }
+      ]
+    },
+    {
+      "id": "distance",
+      "title": "Weight the feature blocks",
+      "detail": "Scale profile, sample depth, total depth and composition by 2.2, 1.2, 0.7 and 0.9 for Euclidean distance.",
+      "methods": [
+        "distance/heuristic_distance/weighted_feature_distance"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "metabin.py",
+          "lines": [
+            151,
+            156
+          ],
+          "snippet": "0.7 * total_z[:, None],"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            151,
+            156
+          ],
+          "snippet": "return np.hstack(["
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            159,
+            162
+          ],
+          "snippet": "dist, labels = tree.query(x, k=1, workers=max(1, int(workers)))"
+        }
+      ]
+    },
+    {
+      "id": "choose_k",
+      "title": "Choose the cluster count",
+      "detail": "Below 30 Mb: k=max(2, round(√n)); else max(18, round(bp/6 Mb)); cap at min(n, 800).",
+      "methods": [],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "metabin.py",
+          "lines": [
+            287,
+            295
+          ],
+          "snippet": "if total_bp < 30_000_000:"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            292,
+            292
+          ],
+          "snippet": "k = max(2, int(round(math.sqrt(len(idx)))))"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            294,
+            294
+          ],
+          "snippet": "k = max(18, int(round(total_bp / 6_000_000)))"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            295,
+            295
+          ],
+          "snippet": "k = min(len(idx), min(800, k))"
+        }
+      ]
+    },
+    {
+      "id": "kmeans",
+      "title": "Fit weighted k-means",
+      "detail": "Sample ≤max(4096, 32k) contigs by sqrt(length); use weighted D² seeds, 35 Lloyd rounds, then assign all.",
+      "methods": [
+        "clustering_core/centroid_clustering/kmeans"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "metabin.py",
+          "lines": [
+            165,
+            178
+          ],
+          "snippet": "sample_n = min(n, max(4096, 32 * k))"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            171,
+            175
+          ],
+          "snippet": "sample = gen.choice(n, size=sample_n, replace=False, p=prob)"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            179,
+            190
+          ],
+          "snippet": "dist = np.sum((sx - centers[0]) ** 2, axis=1) * np.sqrt(sw)"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            193,
+            210
+          ],
+          "snippet": "np.add.at(sums, labels, sx * sw[:, None])"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            209,
+            209
+          ],
+          "snippet": "centers = (sums / np.maximum(wsum[:, None], 1e-9)).astype(np.float32)"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            210,
+            210
+          ],
+          "snippet": "labels, _ = nearest_centers(x, centers, threads)"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            285,
+            286
+          ],
+          "snippet": "weights = np.sqrt(np.maximum(bp, 1)).astype(np.float32)"
+        }
+      ]
+    },
+    {
+      "id": "merge",
+      "title": "Merge nearby clusters",
+      "detail": "Merge at depth ≤1.7 if depth <0.55 and composition <4.2, or smaller bin <1 Mb and composition <7.",
+      "methods": [
+        "refinement/merge/rule_threshold_merge",
+        "noise_model/heuristic_size_adjustment/size_dependent_thresholds"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "metabin.py",
+          "lines": [
+            216,
+            216
+          ],
+          "snippet": "for _ in range(3):"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            222,
+            225
+          ],
+          "snippet": "cent = (sums / np.maximum(wsum[:, None], 1e-9)).astype(np.float32)"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            240,
+            240
+          ],
+          "snippet": "near = tree.query_pairs(r=1.7)"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            244,
+            244
+          ],
+          "snippet": "small = min(bp[a], bp[b]) < min_bp"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            245,
+            245
+          ],
+          "snippet": "if (cov_d < 0.55 and tnf_d < 4.2) or (small and tnf_d < 7.0):"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            235,
+            246
+          ],
+          "snippet": "parent[max(a, b)] = min(a, b)"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            298,
+            298
+          ],
+          "snippet": "labels = merge_clusters(x, labels, weights, bp, cov_dim, min_bp=1_000_000)"
+        }
+      ]
+    },
+    {
+      "id": "outliers",
+      "title": "Separate distant contigs",
+      "detail": "Move contigs beyond median centroid distance + 4.5 MAD into singleton bins; weight centroids by sqrt(length).",
+      "methods": [
+        "refinement/purification/outlier_removal"
+      ],
+      "condition": "If bin has ≥4 contigs",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "metabin.py",
+          "lines": [
+            260,
+            263
+          ],
+          "snippet": "if len(idx) < 4:"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            266,
+            266
+          ],
+          "snippet": "c = np.average(xx, axis=0, weights=ww)"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            269,
+            269
+          ],
+          "snippet": "mad = float(np.median(np.abs(d - med))) + 1e-6"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            270,
+            270
+          ],
+          "snippet": "keep = d <= med + 4.5 * mad"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            273,
+            275
+          ],
+          "snippet": "for j in idx[~keep]:"
+        }
+      ]
+    },
+    {
+      "id": "write",
+      "title": "Keep bins and write labels",
+      "detail": "Keep bins ≥80 kb; if none remain, bin the longest depth-table contig; write contig–bin TSV.",
+      "methods": [],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "metabin.py",
+          "lines": [
+            307,
+            313
+          ],
+          "snippet": "if sum(int(lengths[i]) for i in members) < 80_000:"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            330,
+            331
+          ],
+          "snippet": "if not pred and len(names):"
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            331,
+            331
+          ],
+          "snippet": "pred[int(np.argmax(lengths))] = \"bin_00001\""
+        },
+        {
+          "file": "metabin.py",
+          "lines": [
+            337,
+            342
+          ],
+          "snippet": "fh.write(f\"{name}\\t{b}\\n\")"
+        }
+      ]
+    }
+  ],
+  "rows": [
+    [
+      "select"
+    ],
+    [
+      "depth_scale"
+    ],
+    [
+      "profile"
+    ],
+    [
+      "total_depth"
+    ],
+    [
+      "composition"
+    ],
+    [
+      "pca"
+    ],
+    [
+      "distance"
+    ],
+    [
+      "choose_k"
+    ],
+    [
+      "kmeans"
+    ],
+    [
+      "merge"
+    ],
+    [
+      "outliers"
+    ],
+    [
+      "write"
+    ]
+  ],
+  "loops": [
+    {
+      "first_row": 9,
+      "last_row": 9,
+      "label": "Up to 3 merge passes"
+    }
+  ],
+  "bypass": []
+}
