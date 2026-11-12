@@ -28,7 +28,7 @@
 <text x="28" y="229.04" font-size="14" fill="#202c3a" font-weight="600">Read and select contigs</text>
 <text x="28" y="249.32" font-size="12" fill="#56657a">Use depth-table lengths; count 4-mers; select ≥1,500 bp with positive</text>
 <text x="28" y="264.32" font-size="12" fill="#56657a">depth and valid 4-mers.</text>
-<text x="28" y="278.96" font-size="11" fill="#56657a">Drops: fasta names absent from depth</text>
+<text x="28" y="278.96" font-size="11" fill="#56657a">Drops: FASTA names absent from depth</text>
 </g>
 <g data-stage="depth_scale">
 <rect x="16" y="318" width="448" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6"/>
