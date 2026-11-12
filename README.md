@@ -22,9 +22,12 @@ Rank 21 of 24 in the binning Software Ranking, feed of 2026-11-11.
 
 *Figure 1. How CovTetra works. Steps of the default run in the benchmark, summarised by an LLM from the benchmarked source, each anchored to code lines. Tags name the ontology slot. ◆ step uses a method outside the reference library (figure 2).*
 
-It combines normalized log coverage, relative abundance profiles, total abundance, and square-root-transformed tetranucleotide frequencies.
-K-means weighted by the square root of contig length supplies initial groups, which are merged using coverage and composition distances before distant contigs are separated as outliers.
-The main clustering path selects contigs of at least 1,500 bases and retains bins totaling at least 80,000 bases; if no bin remains, the longest contig is emitted as a fallback.
+- Combine normalized log coverage, relative abundance, total abundance and square-root tetranucleotide frequencies
+- Select contigs of at least 1,500 bases for the main clustering path
+- Initialize groups with K-means weighted by the square root of contig length
+- Merge groups using coverage and composition distances
+- Separate distant contigs as outliers
+- Retain bins of at least 80,000 bases, with the longest contig as fallback if no bin remains
 
 ## Design compared with established tools
 

@@ -76,8 +76,8 @@
 <g data-stage="choose_k">
 <rect x="16" y="996" width="448" height="68" fill="#ffffff" stroke="#c3ccd2" rx="6"/>
 <text x="28" y="1017.04" font-size="14" fill="#202c3a" font-weight="600">Choose the cluster count</text>
-<text x="28" y="1037.32" font-size="12" fill="#56657a">Below 30 Mb: k=max(2, round(√n)); else max(18, round(bp/6 Mb));</text>
-<text x="28" y="1052.32" font-size="12" fill="#56657a">cap at min(n, 800).</text>
+<text x="28" y="1037.32" font-size="12" fill="#56657a">n=contigs; bp=total bases. Below 30 Mb: k=max(2, round(√n)); else</text>
+<text x="28" y="1052.32" font-size="12" fill="#56657a">max(18, round(bp/6 Mb)); cap at min(n,800).</text>
 </g>
 <g data-stage="kmeans">
 <rect x="16" y="1088" width="448" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6"/>

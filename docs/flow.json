@@ -343,7 +343,7 @@
     {
       "id": "choose_k",
       "title": "Choose the cluster count",
-      "detail": "Below 30 Mb: k=max(2, round(√n)); else max(18, round(bp/6 Mb)); cap at min(n, 800).",
+      "detail": "n=contigs; bp=total bases. Below 30 Mb: k=max(2, round(√n)); else max(18, round(bp/6 Mb)); cap at min(n,800).",
       "methods": [],
       "condition": null,
       "drops": null,
